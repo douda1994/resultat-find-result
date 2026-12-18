@@ -1,16 +1,16 @@
 <?php
 include('db.php');
-
 ?>
-
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
-	<title>Student Crud Operation</title>
+	<title>Liste téléphonique</title>
 	<meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/css/bootstrap.min.css">
-	<style>
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/css/bootstrap.min.css">
+	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+	<link rel="stylesheet" href="https://cdn.datatables.net/1.10.20/css/jquery.dataTables.min.css">
+<style>
   /* ===== General ===== */
   body {
     background-color: #0d1b2a;
@@ -162,561 +162,332 @@ include('db.php');
     color: #fff !important;
     border-radius: 4px;
   }
+
+  /* ===== Alerts / Profile / Print ===== */
+  .alert-info {
+    background-color: #0a1929;
+    border-color: #1565c0;
+    color: #4fc3f7;
+  }
+  .profile-photo {
+    width: 150px;
+    height: 150px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 2px solid #1565c0;
+    margin-bottom: 10px;
+  }
+  .profile-photo.small { width: 60px; height: 60px; }
+  .text-muted { color: #78909c; }
+  .toolbar { margin-bottom: 10px; }
+  .toolbar .btn { margin-right: 5px; }
+  @media print {
+    body, .container { background: #fff !important; color: #000 !important; box-shadow: none; }
+    .no-print, .dataTables_length, .dataTables_filter, .dataTables_paginate, .dataTables_info { display: none !important; }
+    .table thead tr { background: #ddd !important; color: #000 !important; }
+    .table td, .table th { color: #000 !important; background: #fff !important; }
+  }
 </style>
-
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-	<link rel="stylesheet" href="//cdn.datatables.net/1.10.20/css/jquery.dataTables.min.css">
-    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
-    <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/js/bootstrap.min.js"></script>
+	<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+	<script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/js/bootstrap.min.js"></script>
 </head>
-<body style="background-color: #DFEBEB">
 
-	<div class="container">
-	<h2 class="text-center">Liste téléphonique </h2><br><br>
-	<a href="#" class="btn btn-primary"><i class="fa fa-arrow-circle-left"></i> retour</a>
-	<button class="btn btn-primary" type="button" data-toggle="modal" data-target="#myModal">
-  <i class="fa fa-plus"></i> FORMULAIRE
-  </button>
-  <a href="#" class="btn btn-success pull-right"><span class="glyphicon glyphicon-print"></span> Print PDF</a>
-  <hr>
-		<table class="table table-bordered table-striped table-hover" id="myTable">
+<?php
+// Affiche les champs du formulaire (ajout ou modification)
+function render_form_fields(array $row = [])
+{
+	$v = fn($col) => e($row[$col] ?? '');
+	$gender = $row['u_gender'] ?? '';
+	if ($gender === 'Autre') { $gender = 'Other'; }
+	?>
+	<div class="row">
+		<div class="form-group col-md-6">
+			<label>Carte identité *</label>
+			<input type="text" class="form-control" name="card_no" maxlength="12" value="<?= $v('u_card') ?>" required>
+		</div>
+		<div class="form-group col-md-6">
+			<label>Téléphone *</label>
+			<input type="tel" class="form-control" name="user_phone" maxlength="10" pattern="[0-9+ ]{6,10}" value="<?= $v('u_phone') ?>" required>
+		</div>
+	</div>
+	<div class="row">
+		<div class="form-group col-md-6">
+			<label>Prénom *</label>
+			<input type="text" class="form-control" name="user_first_name" value="<?= $v('u_f_name') ?>" required>
+		</div>
+		<div class="form-group col-md-6">
+			<label>Nom *</label>
+			<input type="text" class="form-control" name="user_last_name" value="<?= $v('u_l_name') ?>" required>
+		</div>
+	</div>
+	<div class="row">
+		<div class="form-group col-md-6">
+			<label>Nom du père</label>
+			<input type="text" class="form-control" name="user_father" value="<?= $v('u_father') ?>">
+		</div>
+		<div class="form-group col-md-6">
+			<label>Nom de la mère</label>
+			<input type="text" class="form-control" name="user_mother" maxlength="30" value="<?= $v('u_mother') ?>">
+		</div>
+	</div>
+	<div class="row">
+		<div class="form-group col-md-6">
+			<label>Email</label>
+			<input type="email" class="form-control" name="user_email" value="<?= $v('u_email') ?>">
+		</div>
+		<div class="form-group col-md-6">
+			<label>Téléphone 2</label>
+			<input type="tel" class="form-control" name="user_aadhar" maxlength="12" value="<?= $v('u_aadhar') ?>">
+		</div>
+	</div>
+	<div class="row">
+		<div class="form-group col-md-6">
+			<label>Sexe</label>
+			<select name="user_gender" class="form-control">
+				<option value="">Choisir...</option>
+				<?php foreach (GENDERS as $value => $label): ?>
+					<option value="<?= $value ?>" <?= $gender === $value ? 'selected' : '' ?>><?= $label ?></option>
+				<?php endforeach; ?>
+			</select>
+		</div>
+		<div class="form-group col-md-6">
+			<label>Date de naissance</label>
+			<input type="date" class="form-control" name="user_dob" value="<?= $v('u_birthday') ?>">
+		</div>
+	</div>
+	<div class="form-group">
+		<label>Spécialité</label>
+		<textarea class="form-control" name="family" rows="2"><?= $v('u_family') ?></textarea>
+	</div>
+	<div class="row">
+		<div class="form-group col-md-6">
+			<label>Lieu</label>
+			<input type="text" class="form-control" name="village" value="<?= $v('u_village') ?>">
+		</div>
+		<div class="form-group col-md-6">
+			<label>Niveau</label>
+			<input type="text" class="form-control" name="police_station" value="<?= $v('u_police') ?>">
+		</div>
+	</div>
+	<div class="row">
+		<div class="form-group col-md-6">
+			<label>Section</label>
+			<input type="text" class="form-control" name="dist" value="<?= $v('u_dist') ?>">
+		</div>
+		<div class="form-group col-md-6">
+			<label>Code postal</label>
+			<input type="text" class="form-control" name="pincode" value="<?= $v('u_pincode') ?>">
+		</div>
+	</div>
+	<div class="form-group">
+		<label>Identifiant du personnel</label>
+		<input type="text" class="form-control" name="staff_id" maxlength="12" value="<?= $v('staff_id') ?>">
+	</div>
+	<div class="form-group">
+		<label>Photo <small class="text-muted">(JPG, PNG, GIF, WEBP – 5 Mo max)</small></label>
+		<input type="file" name="image" class="form-control" accept="image/*">
+		<?php if (!empty($row['image'])): ?>
+			<img src="<?= UPLOAD_DIR . e($row['image']) ?>" class="profile-photo small" alt="" style="margin-top:8px">
+		<?php endif; ?>
+	</div>
+	<?php
+}
+
+$rows = mysqli_fetch_all(mysqli_query($con, 'SELECT * FROM card_activation ORDER BY id DESC'), MYSQLI_ASSOC);
+$msg = $_GET['msg'] ?? '';
+?>
+<body>
+
+<div class="container">
+	<h2 class="text-center">Liste téléphonique</h2>
+
+	<?php if ($msg !== ''): ?>
+		<div class="alert alert-info alert-dismissible no-print">
+			<button type="button" class="close" data-dismiss="alert">&times;</button>
+			<?= e($msg) ?>
+		</div>
+	<?php endif; ?>
+
+	<div class="toolbar no-print clearfix">
+		<a href="javascript:history.back()" class="btn btn-primary"><i class="fa fa-arrow-circle-left"></i> Retour</a>
+		<button class="btn btn-primary" type="button" data-toggle="modal" data-target="#addModal">
+			<i class="fa fa-plus"></i> Nouvelle inscription
+		</button>
+		<div class="pull-right">
+			<form method="post" action="export.php" style="display:inline">
+				<button type="submit" class="btn btn-success"><i class="fa fa-file-excel-o"></i> Exporter Excel</button>
+			</form>
+			<button type="button" class="btn btn-success" onclick="window.print()"><i class="fa fa-print"></i> Imprimer</button>
+		</div>
+	</div>
+	<hr class="no-print">
+
+	<table class="table table-bordered table-striped table-hover" id="myTable">
 		<thead>
 			<tr>
-			   <th class="text-center" scope="col">S.L</th>
-				<th class="text-center" scope="col">Nom</th>
-				<th class="text-center" scope="col">carte identité</th>
-				<th class="text-center" scope="col">Téléphone</th>
-				<th class="text-center" scope="col">Staff Id</th>
-				<th class="text-center" scope="col">Voir</th>
-				<th class="text-center" scope="col">Modifier</th>
-				<th class="text-center" scope="col">Supprimer</th>
+				<th class="text-center">N°</th>
+				<th class="text-center">Nom</th>
+				<th class="text-center">Carte identité</th>
+				<th class="text-center">Téléphone</th>
+				<th class="text-center">Staff Id</th>
+				<th class="text-center no-print">Actions</th>
 			</tr>
 		</thead>
-			<?php
-
-        	$get_data = "SELECT * FROM card_activation order by 1 desc";
-        	$run_data = mysqli_query($con,$get_data);
-			$i = 0;
-        	while($row = mysqli_fetch_array($run_data))
-        	{
-				$sl = ++$i;
-				$id = $row['id'];
-				$u_card = $row['u_card'];
-				$u_f_name = $row['u_f_name'];
-				$u_l_name = $row['u_l_name'];
-				$u_phone = $row['u_phone'];
-				$u_family = $row['u_family'];
-				$u_staff_id = $row['staff_id'];
-
-        		$image = $row['image'];
-
-        		echo "
-
-				<tr>
-				<td class='text-center'>$sl</td>
-				<td class='text-left'>$u_f_name   $u_l_name</td>
-				<td class='text-left'>$u_card</td>
-				<td class='text-left'>$u_phone</td>
-				<td class='text-center'>$u_staff_id</td>
-			
-				<td class='text-center'>
-					<span>
-					<a href='#' class='btn btn-success mr-3 profile' data-toggle='modal' data-target='#view$id' title='Prfile'><i class='fa fa-address-card-o' aria-hidden='true'></i></a>
-					</span>
-					
-				</td>
-				<td class='text-center'>
-					<span>
-					<a href='#' class='btn btn-warning mr-3 edituser' data-toggle='modal' data-target='#edit$id' title='Edit'><i class='fa fa-pencil-square-o fa-lg'></i></a>
-
-					     
-					    
-					</span>
-					
-				</td>
-				<td class='text-center'>
-					<span>
-					
-						<a href='#' class='btn btn-danger deleteuser' title='Delete'>
-						     <i class='fa fa-trash-o fa-lg' data-toggle='modal' data-target='#$id' style='' aria-hidden='true'></i>
-						</a>
-					</span>
-					
+		<tbody>
+		<?php foreach ($rows as $i => $row): $id = (int) $row['id']; ?>
+			<tr>
+				<td class="text-center"><?= $i + 1 ?></td>
+				<td><?= e($row['u_f_name'] . ' ' . $row['u_l_name']) ?></td>
+				<td><?= e($row['u_card']) ?></td>
+				<td><?= e($row['u_phone']) ?></td>
+				<td class="text-center"><?= e($row['staff_id']) ?></td>
+				<td class="text-center no-print" style="white-space:nowrap">
+					<button class="btn btn-success btn-sm" data-toggle="modal" data-target="#view<?= $id ?>" title="Voir"><i class="fa fa-address-card-o"></i></button>
+					<button class="btn btn-warning btn-sm" data-toggle="modal" data-target="#edit<?= $id ?>" title="Modifier"><i class="fa fa-pencil-square-o"></i></button>
+					<button class="btn btn-danger btn-sm delete-btn" data-id="<?= $id ?>" data-name="<?= e($row['u_f_name'] . ' ' . $row['u_l_name']) ?>" title="Supprimer"><i class="fa fa-trash-o"></i></button>
 				</td>
 			</tr>
+		<?php endforeach; ?>
+		</tbody>
+	</table>
+</div>
 
-
-        		";
-        	}
-
-        	?>
-
-			
-			
-		</table>
-		<form method="post" action="export.php">
-     <input type="submit" name="export" class="btn btn-success" value="Export Data" />
-    </form>
+<!-- Modal ajout -->
+<div id="addModal" class="modal fade" role="dialog">
+	<div class="modal-dialog modal-lg">
+		<div class="modal-content">
+			<form action="add.php" method="POST" enctype="multipart/form-data">
+				<div class="modal-header">
+					<button type="button" class="close" data-dismiss="modal">&times;</button>
+					<center><img src="https://etoile-formation.com/wp-content/uploads/2022/05/logo-blanc.png.jpg" width="300" height="80" alt=""></center>
+					<h4 class="modal-title text-center">Nouvelle inscription</h4>
+				</div>
+				<div class="modal-body">
+					<?php render_form_fields(); ?>
+				</div>
+				<div class="modal-footer">
+					<button type="submit" class="btn btn-primary"><i class="fa fa-check"></i> Enregistrer</button>
+					<button type="button" class="btn btn-default" data-dismiss="modal">Fermer</button>
+				</div>
+			</form>
+		</div>
 	</div>
-
-
-	<!---Add in modal---->
-
-<!-- Modal -->
-<div id="myModal" class="modal fade" role="dialog">
-  <div class="modal-dialog">
-
-    <!-- Modal content-->
-    <div class="modal-content">
-      <div class="modal-header">
-        <button type="button" class="close" data-dismiss="modal">&times;</button>
-		<center><img src="https://etoile-formation.com/wp-content/uploads/2022/05/logo-blanc.png.jpg" width="300px" height="80px" alt=""></center>
-        <h4 class="modal-title text-center"></h4>
-      </div>
-      <div class="modal-body">
-        <form action="add.php" method="POST" enctype="multipart/form-data">
-			
-			<!-- This is test for New Card Activate Form  -->
-			<!-- This is Address with email id  -->
-<div class="form-row">
-<div class="form-group col-md-6">
-<label for="inputEmail4">carte identité</label>
-<input type="text" class="form-control" name="card_no" placeholder="Enter 12-digit Student Id." maxlength="12" required>
-</div>
-<div class="form-group col-md-6">
-<label for="inputPassword4">Téléphone</label>
-<input type="phone" class="form-control" name="user_phone" placeholder="Enter 10-digit Mobile no." maxlength="10" required>
-</div>
 </div>
 
-
-<div class="form-row">
-<div class="form-group col-md-6">
-<label for="firstname">prénom</label>
-<input type="text" class="form-control" name="user_first_name" placeholder="Enter First Name">
-</div>
-<div class="form-group col-md-6">
-<label for="lastname">NOM</label>
-<input type="text" class="form-control" name="user_last_name" placeholder="Enter Last Name">
-</div>
-</div>
-
-
-<div class="form-row">
-<div class="form-group col-md-6">
-<label for="fathername">Le nom du père</label>
-<input type="text" class="form-control" name="user_father" placeholder="Enter First Name">
-</div>
-<div class="form-group col-md-6">
-<label for="mothername">Le nom de la mère</label>
-<input type="text" class="form-control" name="user_mother" placeholder="Enter Last Name">
-</div>
+<!-- Modal suppression (unique, rempli en JS) -->
+<div id="deleteModal" class="modal fade" role="dialog">
+	<div class="modal-dialog modal-sm">
+		<div class="modal-content">
+			<form action="delete.php" method="POST">
+				<div class="modal-header">
+					<button type="button" class="close" data-dismiss="modal">&times;</button>
+					<h4 class="modal-title">Confirmer la suppression</h4>
+				</div>
+				<div class="modal-body">
+					Voulez-vous vraiment supprimer <strong id="deleteName"></strong> ?
+					<input type="hidden" name="id" id="deleteId">
+				</div>
+				<div class="modal-footer">
+					<button type="submit" class="btn btn-danger"><i class="fa fa-trash-o"></i> Supprimer</button>
+					<button type="button" class="btn btn-default" data-dismiss="modal">Annuler</button>
+				</div>
+			</form>
+		</div>
+	</div>
 </div>
 
-
-<div class="form-row" style="color: skyblue;">
-<div class="form-group col-md-6">
-<label for="email">Email </label>
-<input type="email" class="form-control" name="user_email" placeholder="Enter Email id">
-</div>
-<div class="form-group col-md-6">
-<label for="aadharno">Téléphone 2</label>
-<input type="text" class="form-control" name="user_aadhar" maxlength="12" placeholder="Enter 12-digit Aadhar no. ">
-</div>
-</div>
-
-<div class="form-row">
-<div class="form-group col-md-6">
-<label for="inputState">sexe</label>
-<select id="inputState" name="user_gender" class="form-control">
-  <option selected>Choose...</option>
-  <option>Male</option>
-  <option>Female</option>
-  <option>Autre</option>
-</select>
-</div>
-<div class="form-group col-md-6">
-<label for="inputPassword4">Date de naissance</label>
-<input type="date" class="form-control" name="user_dob" placeholder="Date of Birth">
-</div>
-</div>
-
-
-<div class="form-group">
-<label for="family">Choisir un spécialité</label>
-    <textarea class="form-control" name="family" rows="3"></textarea>
-</div>
-
-
-
-<div class="form-group">
-<label for="inputAddress">Lieu</label>
-<input type="text" class="form-control" name="village" placeholder="1234 Main St">
-</div>
-<div class="form-group">
-<label for="inputAddress2">Niveau </label>
-<input type="text" class="form-control" name="police_station" placeholder="Enter police station">
-</div>
-<div class="form-row">
-<div class="form-group col-md-6">
-<label for="inputCity">Section</label>
-<input type="text" class="form-control" name="dist">
-</div>
-<div class="form-group col-md-2">
-<label for="inputZip">code postal</label>
-<input type="text" class="form-control" name="pincode">
-</div>
-</div>
-
-
-<div class="form-group">
-<label for="inputAddress">identifiant du personnel qui active cette activité </label>
-<input type="text" class="form-control" name="staff_id" maxlength="12" placeholder="Enter 12-digit Staff Id">
-</div>
-			
-
-
-        	<div class="form-group">
-        		<label>Image</label>
-        		<input type="file" name="image" class="form-control" >
-        	</div>
-
-        	
-        	 <input type="submit" name="submit" class="btn btn-info btn-large" value="Submit">
-        	
-        	
-        </form>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
-      </div>
-    </div>
-
-  </div>
-</div>
-
-
-<!------DELETE modal---->
-
-
-
-
-<!-- Modal -->
-<?php
-
-$get_data = "SELECT * FROM card_activation";
-$run_data = mysqli_query($con,$get_data);
-
-while($row = mysqli_fetch_array($run_data))
-{
-	$id = $row['id'];
-	echo "
-
-<div id='$id' class='modal fade' role='dialog'>
-  <div class='modal-dialog'>
-
-    <!-- Modal content-->
-    <div class='modal-content'>
-      <div class='modal-header'>
-        <button type='button' class='close' data-dismiss='modal'>&times;</button>
-        <h4 class='modal-title text-center'>Are you want to sure??</h4>
-      </div>
-      <div class='modal-body'>
-        <a href='delete.php?id=$id' class='btn btn-danger' style='margin-left:250px'>Delete</a>
-      </div>
-      
-    </div>
-
-  </div>
-</div>
-
-
-	";
-	
-}
-
-
-?>
-
-
-<!-- View modal  -->
-<?php 
-
-// <!-- profile modal start -->
-$get_data = "SELECT * FROM card_activation";
-$run_data = mysqli_query($con,$get_data);
-
-while($row = mysqli_fetch_array($run_data))
-{
-	$id = $row['id'];
-	$card = $row['u_card'];
-	$name = $row['u_f_name'];
-	$name2 = $row['u_l_name'];
-	$father = $row['u_father'];
-	$mother = $row['u_mother'];
-	$gender = $row['u_gender'];
-	$email = $row['u_email'];
-	$aadhar = $row['u_aadhar'];
-	$Bday = $row['u_birthday'];
-	$family = $row['u_family'];
-	$phone = $row['u_phone'];
-	//$address = $row['u_state'];
-	$village = $row['u_village'];
-	$police = $row['u_police'];
-	$dist = $row['u_dist'];
-	$pincode = $row['u_pincode'];
-	//$state = $row['u_state'];
-	$time = $row['uploaded'];
-	
-	$image = $row['image'];
-	echo "
-
-		<div class='modal fade' id='view$id' tabindex='-1' role='dialog' aria-labelledby='userViewModalLabel' aria-hidden='true'>
-		<div class='modal-dialog'>
-			<div class='modal-content'>
-			<div class='modal-header'>
-				<h5 class='modal-title' id='exampleModalLabel'>Profile <i class='fa fa-user-circle-o' aria-hidden='true'></i></h5>
-				<button type='button' class='close' data-dismiss='modal' aria-label='Close'>
-				<span aria-hidden='true'>&times;</span>
-				</button>
+<?php foreach ($rows as $row): $id = (int) $row['id']; ?>
+<!-- Modal profil -->
+<div class="modal fade" id="view<?= $id ?>" tabindex="-1" role="dialog">
+	<div class="modal-dialog modal-lg">
+		<div class="modal-content">
+			<div class="modal-header">
+				<button type="button" class="close" data-dismiss="modal">&times;</button>
+				<h4 class="modal-title"><i class="fa fa-user-circle-o"></i> Profil</h4>
 			</div>
-			<div class='modal-body'>
-			<div class='container' id='profile'> 
-				<div class='row'>
-					<div class='col-sm-4 col-md-2'>
-						<img src='upload_images/$image' alt='' style='width: 150px; height: 150px;' ><br>
-		
-						<i class='fa fa-id-card' aria-hidden='true'></i> $card<br>
-						<i class='fa fa-phone' aria-hidden='true'></i> $phone  <br>
-						Issue Date : $time
+			<div class="modal-body">
+				<div class="row">
+					<div class="col-sm-4 text-center">
+						<?php if (!empty($row['image'])): ?>
+							<img src="<?= UPLOAD_DIR . e($row['image']) ?>" class="profile-photo" alt="">
+						<?php else: ?>
+							<i class="fa fa-user-circle-o" style="font-size:120px;color:#1565c0"></i>
+						<?php endif; ?>
+						<p><i class="fa fa-id-card"></i> <?= e($row['u_card']) ?></p>
+						<p><i class="fa fa-phone"></i> <?= e($row['u_phone']) ?></p>
+						<p class="text-muted"><small>Inscrit le <?= e($row['uploaded']) ?></small></p>
 					</div>
-					<div class='col-sm-3 col-md-6'>
-						<h3 class='text-primary'>$name $name2</h3>
-						<p class='text-secondary'>
-						<strong>S/O :</strong> $father <br>
-						<strong>M/O :</strong>$mother <br>
-						<strong>Aadhar :</strong> $aadhar <br>
-						<i class='fa fa-venus-mars' aria-hidden='true'></i> $gender
-						<br />
-						<i class='fa fa-envelope-o' aria-hidden='true'></i> $email
-						<br />
-						<div class='card' style='width: 18rem;'>
-						<i class='fa fa-users' aria-hidden='true'></i> Familiy :
-								<div class='card-body'>
-								<p> $family </p>
-								</div>
-						</div>
-						
-						<i class='fa fa-home' aria-hidden='true'> Address : </i> $village, $police, <br> $dist - $pincode
-						<br />
-						</p>
-						<!-- Split button -->
+					<div class="col-sm-8">
+						<h3 style="color:#4fc3f7;margin-top:0"><?= e($row['u_f_name'] . ' ' . $row['u_l_name']) ?></h3>
+						<p><strong>Père :</strong> <?= e($row['u_father']) ?></p>
+						<p><strong>Mère :</strong> <?= e($row['u_mother']) ?></p>
+						<p><strong>Téléphone 2 :</strong> <?= e($row['u_aadhar']) ?></p>
+						<p><i class="fa fa-venus-mars"></i> <?= e(GENDERS[$row['u_gender']] ?? $row['u_gender']) ?>
+							&nbsp; <i class="fa fa-birthday-cake"></i> <?= e($row['u_birthday']) ?></p>
+						<p><i class="fa fa-envelope-o"></i> <?= e($row['u_email']) ?></p>
+						<p><strong>Spécialité :</strong> <?= nl2br(e($row['u_family'])) ?></p>
+						<p><strong>Lieu :</strong> <?= e($row['u_village']) ?> &nbsp; <strong>Niveau :</strong> <?= e($row['u_police']) ?></p>
+						<p><strong>Section :</strong> <?= e($row['u_dist']) ?> &nbsp; <strong>Code postal :</strong> <?= e($row['u_pincode']) ?></p>
+						<p><strong>Staff Id :</strong> <?= e($row['staff_id']) ?></p>
 					</div>
 				</div>
-
-			</div>   
 			</div>
-			<div class='modal-footer'>
-				<button type='button' class='btn btn-secondary' data-dismiss='modal'>Close</button>
-			</div>
-			</form>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-default" data-dismiss="modal">Fermer</button>
 			</div>
 		</div>
-		</div> 
-
-
-    ";
-}
-
-
-// <!-- profile modal end -->
-
-
-?>
-
-
-
-
-
-<!----edit Data--->
-
-<?php
-
-$get_data = "SELECT * FROM card_activation";
-$run_data = mysqli_query($con,$get_data);
-
-while($row = mysqli_fetch_array($run_data))
-{
-	$id = $row['id'];
-	$card = $row['u_card'];
-	$name = $row['u_f_name'];
-	$name2 = $row['u_l_name'];
-	$father = $row['u_father'];
-	$mother = $row['u_mother'];
-	$gender = $row['u_gender'];
-	$email = $row['u_email'];
-	$aadhar = $row['u_aadhar'];
-	$Bday = $row['u_birthday'];
-	$family = $row['u_family'];
-	$phone = $row['u_phone'];
-///$address = $row['u_state'];
-	$village = $row['u_village'];
-	$police = $row['u_police'];
-	$dist = $row['u_dist'];
-	$pincode = $row['u_pincode'];
-	//$state = $row['u_state'];
-	$staffCard = $row['staff_id'];
-	$time = $row['uploaded'];
-	$image = $row['image'];
-	echo "
-
-<div id='edit$id' class='modal fade' role='dialog'>
-  <div class='modal-dialog'>
-
-    <!-- Modal content-->
-    <div class='modal-content'>
-      <div class='modal-header'>
-             <button type='button' class='close' data-dismiss='modal'>&times;</button>
-             <h4 class='modal-title text-center'>Edit your Data</h4> 
-      </div>
-
-      <div class='modal-body'>
-        <form action='edit.php?id=$id' method='post' enctype='multipart/form-data'>
-
-		<div class='form-row'>
-		<div class='form-group col-md-6'>
-		<label for='inputEmail4'>Student Id.</label>
-		<input type='text' class='form-control' name='card_no' placeholder='Enter 12-digit Student Id.' maxlength='12' value='$card' required>
-		</div>
-		<div class='form-group col-md-6'>
-		<label for='inputPassword4'>Mobile No.</label>
-		<input type='phone' class='form-control' name='user_phone' placeholder='Enter 10-digit Mobile no.' maxlength='10' value='$phone' required>
-		</div>
-		</div>
-		
-		
-		<div class='form-row'>
-		<div class='form-group col-md-6'>
-		<label for='firstname'>First Name</label>
-		<input type='text' class='form-control' name='user_first_name' placeholder='Enter First Name' value='$name'>
-		</div>
-		<div class='form-group col-md-6'>
-		<label for='lastname'>Last Name</label>
-		<input type='text' class='form-control' name='user_last_name' placeholder='Enter Last Name' value='$name2'>
-		</div>
-		</div>
-		
-		
-		<div class='form-row'>
-		<div class='form-group col-md-6'>
-		<label for='fathername'>Father's Name</label>
-		<input type='text' class='form-control' name='user_father' placeholder='Enter First Name' value='$father'>
-		</div>
-		<div class='form-group col-md-6'>
-		<label for='mothername'>Mother's Name</label>
-		<input type='text' class='form-control' name='user_mother' placeholder='Enter Last Name' value='$mother'>
-		</div>
-		</div>
-		
-		
-		<div class='form-row'>
-		<div class='form-group col-md-6'>
-		<label for='email'>Email Id</label>
-		<input type='email' class='form-control' name='user_email' placeholder='Enter Email id' value='$email'>
-		</div>
-		<div class='form-group col-md-6'>
-		<label for='aadharno'>Aadhar No.</label>
-		<input type='text' class='form-control' name='user_aadhar' maxlength='12' placeholder='Enter 12-digit Aadhar no. ' value='$aadhar'>
-		</div>
-		</div>
-		
-		<div class='form-row'>
-		<div class='form-group col-md-6'>
-		<label for='inputState'>Gender</label>
-		<select id='inputState' name='user_gender' class='form-control' value='$gender'>
-		  <option selected>$gender</option>
-		  <option>Male</option>
-		  <option>Female</option>
-		  <option>Other</option>
-		</select>
-		</div>
-		<div class='form-group col-md-6'>
-		<label for='inputPassword4'>Date of Birth</label>
-		<input type='date' class='form-control' name='user_dob' placeholder='Date of Birth' value='$Bday'>
-		</div>
-		</div>
-		
-		
-		<div class='form-group'>
-		<label for='family'>Family Member's</label>
-			<textarea class='form-control' name='family' rows='3'>$family</textarea>
-		</div>
-		
-		
-		
-		<div class='form-group'>
-		<label for='inputAddress'>Village</label>
-		<input type='text' class='form-control' name='village' placeholder='1234 Main St' value='$village'>
-		</div>
-		<div class='form-group'>
-		<label for='inputAddress2'>Police Station</label>
-		<input type='text' class='form-control' name='police_station' placeholder='Enter police station' value='$police'>
-		</div>
-		<div class='form-row'>
-		<div class='form-group col-md-6'>
-		<label for='inputCity'>District</label>
-		<input type='text' class='form-control' name='dist' value='$dist'>
-		</div>
-	
-		<div class='form-group col-md-2'>
-		<label for='inputZip'>Zip</label>
-		<input type='text' class='form-control' name='pincode' value='$pincode'>
-		</div>
-		</div>
-		
-		
-		<div class='form-group'>
-		<label for='inputAddress'>Staff Id one who Activate this card.</label>
-		<input type='text' class='form-control' name='staff_id' maxlength='12' placeholder='Enter 12-digit Staff Id' value='$staffCard'>
-		</div>
-        	
-
-        	<div class='form-group'>
-        		<label>Image</label>
-        		<input type='file' name='image' class='form-control'>
-        		<img src = 'upload_images/$image' style='width:50px; height:50px'>
-        	</div>
-
-        	
-        	
-			 <div class='modal-footer'>
-			 <input type='submit' name='submit' class='btn btn-info btn-large' value='Submit'>
-			 <button type='button' class='btn btn-secondary' data-dismiss='modal'>Close</button>
-		 </div>
-
-
-        </form>
-      </div>
-
-    </div>
-
-  </div>
+	</div>
 </div>
 
+<!-- Modal modification -->
+<div id="edit<?= $id ?>" class="modal fade" role="dialog">
+	<div class="modal-dialog modal-lg">
+		<div class="modal-content">
+			<form action="edit.php" method="POST" enctype="multipart/form-data">
+				<input type="hidden" name="id" value="<?= $id ?>">
+				<div class="modal-header">
+					<button type="button" class="close" data-dismiss="modal">&times;</button>
+					<h4 class="modal-title">Modifier l'inscription</h4>
+				</div>
+				<div class="modal-body">
+					<?php render_form_fields($row); ?>
+				</div>
+				<div class="modal-footer">
+					<button type="submit" class="btn btn-primary"><i class="fa fa-check"></i> Enregistrer</button>
+					<button type="button" class="btn btn-default" data-dismiss="modal">Fermer</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+<?php endforeach; ?>
 
-	";
-}
+<script src="https://cdn.datatables.net/1.10.20/js/jquery.dataTables.min.js"></script>
+<script>
+	$(function () {
+		$('#myTable').DataTable({
+			order: [[0, 'asc']],
+			columnDefs: [{ orderable: false, targets: -1 }],
+			language: {
+				search: 'Rechercher :',
+				lengthMenu: 'Afficher _MENU_ lignes',
+				info: '_START_ à _END_ sur _TOTAL_ inscriptions',
+				infoEmpty: 'Aucune inscription',
+				infoFiltered: '(filtré sur _MAX_)',
+				zeroRecords: 'Aucun résultat trouvé',
+				emptyTable: 'Aucune inscription pour le moment',
+				paginate: { first: 'Premier', last: 'Dernier', next: 'Suivant', previous: 'Précédent' }
+			}
+		});
 
-
-?>
-
-<script src="//cdn.datatables.net/1.10.20/js/jquery.dataTables.min.js"></script>
-  <script>
-    $(document).ready(function () {
-      $('#myTable').DataTable();
-
-    });
-  </script>
+		// Le bouton est dans le tableau : on délègue pour que ça marche aussi après pagination
+		$('#myTable').on('click', '.delete-btn', function () {
+			$('#deleteId').val($(this).data('id'));
+			$('#deleteName').text($(this).data('name'));
+			$('#deleteModal').modal('show');
+		});
+	});
+</script>
 
 </body>
 </html>

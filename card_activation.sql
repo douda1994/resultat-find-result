@@ -42,7 +42,7 @@ CREATE TABLE `card_activation` (
   `u_village` text NOT NULL,
   `u_police` text NOT NULL,
   `u_pincode` text NOT NULL,
-  `file` longblob NOT NULL,
+  `file` longblob DEFAULT NULL,
   `u_mother` varchar(30) NOT NULL,
   `u_family` text NOT NULL,
   `staff_id` varchar(12) NOT NULL,
