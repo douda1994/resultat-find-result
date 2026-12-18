@@ -1,60 +1,38 @@
-<?php  
-//export.php  
-include 'db.php';
-$output = '';
-if(isset($_POST["export"]))
-{
- $query = "SELECT * FROM card_activation order by 1 desc";
- $result = mysqli_query($con, $query);
- if(mysqli_num_rows($result) > 0)
- {
-  $output .= '
-   <table class="table" bordered="1">  
-                    <tr>  
-                         <th>S.L</th>  
-                         <th>Card Name</th>  
-                         <th>Name</th>  
-                         <th>Father Name:</th>  
-                         <th>Mother name:</th>  
-                         <th>Aadhar No.</th>
-                         <th>Gender</th>  
-                         <th>Birthday</th>
-                         <th>Email Id:</th>  
-                         <th>Mobile N.</th>
-                         <th>Family Member</th>  
-                         <th>Address</th>
-                         <th>Staff Id</th>  
-                         <th>Issue Date:</th>
+<?php
+include('db.php');
 
-                    </tr>
-  ';
-  $i = 0;
-  while($row = mysqli_fetch_array($result))
-  {
-    $sl = ++$i;
-   $output .= '
-    <tr>  
-                         <td > '.$sl.' </td>
-                         <td>'.$row["u_card"].'</td>  
-                         <td>'.$row["u_f_name"]  .$row["u_l_name"].'</td>  
-                         <td>'.$row["u_father"].'</td>  
-                         <td>'.$row["u_mother"].'</td>  
-                         <td>'.$row["u_aadhar"].'</td>  
-                         <td>'.$row["u_gender"].'</td> 
-                         <td>'.$row["u_birthday"].'</td>  
-                         <td>'.$row["u_email"].'</td>  
-                         <td>'.$row["u_phone"].'</td> 
-                         <td>'.$row["u_family"].'</td>  
-                         <td>'.$row["u_village"] .$row["u_police"] .$row["u_dist"] .$row["u_pincode"].'</td>  
-                        <td>'.$row["staff_id"].'</td>  
-                        <td>'.$row["uploaded"].'</td>
-                    </tr>
-   ';
-  }
-  $output .= '</table>';
-  header('Content-Type: application/xls');
-  header('Content-Disposition: attachment; filename=Students_all_Cards_Data.xls');
-  echo $output;
- }
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+	header('Location: index.php');
+	exit;
 }
-?>
+
+$result = mysqli_query($con, 'SELECT * FROM card_activation ORDER BY id DESC');
+
+header('Content-Type: application/vnd.ms-excel; charset=utf-8');
+header('Content-Disposition: attachment; filename=Liste_inscriptions_' . date('Y-m-d') . '.xls');
+
+echo "\xEF\xBB\xBF"; // BOM pour que Excel lise bien les accents
+echo '<table border="1"><tr>';
+$headers = ['N°', 'Carte identité', 'Prénom', 'Nom', 'Père', 'Mère', 'Téléphone', 'Téléphone 2',
+	'Sexe', 'Date de naissance', 'Email', 'Spécialité', 'Lieu', 'Niveau', 'Section',
+	'Code postal', 'Staff Id', "Date d'inscription"];
+foreach ($headers as $h) {
+	echo '<th>' . e($h) . '</th>';
+}
+echo '</tr>';
+
+$i = 0;
+while ($row = mysqli_fetch_assoc($result)) {
+	$cells = [++$i, $row['u_card'], $row['u_f_name'], $row['u_l_name'], $row['u_father'],
+		$row['u_mother'], $row['u_phone'], $row['u_aadhar'],
+		GENDERS[$row['u_gender']] ?? $row['u_gender'], $row['u_birthday'], $row['u_email'],
+		$row['u_family'], $row['u_village'], $row['u_police'], $row['u_dist'],
+		$row['u_pincode'], $row['staff_id'], $row['uploaded']];
+	echo '<tr>';
+	foreach ($cells as $c) {
+		// style texte pour garder les zéros au début des numéros
+		echo '<td style="mso-number-format:\'\@\'">' . e($c) . '</td>';
+	}
+	echo '</tr>';
+}
+echo '</table>';
